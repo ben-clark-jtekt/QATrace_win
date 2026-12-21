@@ -1,0 +1,59 @@
+name: django-business-app-starter
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: app_db
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      # postgres:18+ expects the mount at /var/lib/postgresql; data lands in a
+      # major-version subdirectory (e.g. .../18/docker) to support pg_upgrade.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d app_db -q"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    networks:
+      - internal
+    # No published ports: reachable only on the internal network.
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: django-business-app-starter-web:local
+    working_dir: /app
+    env_file:
+      # Optional so `docker compose config` works without a local .env
+      # (e.g. CI). Local dev still loads .env when present.
+      - path: .env
+        required: false
+    # No command: — the image CMD (gunicorn) applies. docker-compose.override.yml
+    # adds the development command/settings/bind mounts automatically.
+    environment:
+      # Base is production-shaped; the development overlay sets development.
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      # In-network database address; always the db service name.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: app_db
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  db-data:

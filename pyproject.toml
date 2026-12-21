@@ -1,0 +1,39 @@
+[project]
+name = "django-business-app-starter"
+version = "0.1.0"
+description = "Reusable Django foundation for developing internal business applications."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django~=5.2.0",
+    "gunicorn>=27.0.1",
+    "psycopg[binary]>=3.2,<4",
+    "whitenoise>=6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=8.3",
+    "pytest-django>=4.14.0",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["app", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["app", "scripts"]
+pythonpath = ["app"]
+# --ds pins the dedicated test settings (see config/settings/test.py).
+# pytest-django precedence is --ds > env var > ini, so this cannot be
+# overridden by a DJANGO_SETTINGS_MODULE exported in the environment.
+addopts = "-ra --ds=config.settings.test"
