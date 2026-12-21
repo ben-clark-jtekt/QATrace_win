@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Label Created · QATrace{% endblock %}
+
+{% block content %}
+<h1>Label Created</h1>
+
+<div class="success-panel" role="status">
+    <strong>Label saved successfully.</strong>
+</div>
+
+<dl class="summary-list">
+    <dt>Serial Number</dt>
+    <dd>{{ label.serial_number }}</dd>
+    <dt>Line</dt>
+    <dd>{{ label.metadata.line }}</dd>
+    <dt>Shift</dt>
+    <dd>{{ label.metadata.shift }}</dd>
+    <dt>Operator Name</dt>
+    <dd>{{ label.metadata.operator_name }}</dd>
+    <dt>Timestamp</dt>
+    <dd>{{ metadata_timestamp_display }} (Eastern)</dd>
+</dl>
+
+<p class="action-row">
+    <a class="primary-action" href="{% url 'printing:label_entry' %}">Create Another Label</a>
+</p>
+{% endblock %}
