@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Django Business App Starter{% endblock %}
+
+{% block content %}
+<h1>Django Business App Starter</h1>
+<p>
+    A reusable foundation for internal business applications:
+    Django 5.2 on PostgreSQL, packaged with Docker and Compose,
+    environment-based configuration, and a production-ready
+    Gunicorn runtime.
+</p>
+<p>
+    This is the starter homepage — replace it with your application.
+    Visit the <a href="{% url 'admin:index' %}">Django Admin</a> to
+    manage users and site data.
+</p>
+{% endblock %}

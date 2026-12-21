@@ -1,0 +1,28 @@
+# VCS / CI
+.git
+.gitignore
+.github
+
+# Python artifacts
+.venv
+venv
+__pycache__
+*.py[codz]
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Environment and secrets — never baked into the image
+.env
+.env.*
+!.env.example
+
+# Docs and repo metadata not needed at runtime
+docs
+Makefile
+README.md
+.dockerignore
+docker-compose.yml
+.pre-commit-config.yaml
+.gitleaks.toml

@@ -1,0 +1,21 @@
+# Development overrides — merged automatically by `docker compose` when no
+# -f flag is given, so `make up` / `docker compose up` stay unchanged.
+#
+# docker-compose.yml is production-shaped (image CMD runs gunicorn with
+# config.settings.production); this overlay adds only what local development
+# needs: the Django dev server, development settings, and bind mounts so
+# edits on the host are reflected in the container immediately.
+#
+# To run the production configuration locally, point Compose at the base
+# file alone (the -f flag disables the automatic override merge):
+#   docker compose -f docker-compose.yml up -d --build
+name: django-business-app-starter
+
+services:
+  web:
+    command: ["python", "app/manage.py", "runserver", "0.0.0.0:8000"]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+    volumes:
+      - ./app:/app/app
+      - ./scripts:/app/scripts
