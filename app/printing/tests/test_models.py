@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db.models import ProtectedError
 
-from printing.models import Label, Printer, PrintEvent, PrintJob
+from printing.models import Label, Printer, PrintEvent, PrintJob, PrintWorker
 
 SERIAL_NUMBER = "42340-0E330 D62160076"
 
@@ -30,6 +30,14 @@ def printer() -> Printer:
 @pytest.fixture
 def print_job(label: Label, printer: Printer) -> PrintJob:
     return PrintJob.objects.create(label=label, printer=printer)
+
+
+@pytest.fixture
+def print_worker() -> PrintWorker:
+    worker = PrintWorker(name="print-station-01")
+    worker.set_token("test-worker-token")
+    worker.save()
+    return worker
 
 
 @pytest.mark.django_db
@@ -147,6 +155,52 @@ def test_print_job_defaults(print_job: PrintJob) -> None:
     assert print_job.finished_at is None
     assert print_job.error_message is None
     assert print_job.reprint_of is None
+    assert print_job.spooler_job_id is None
+    assert print_job.claimed_by is None
+    assert print_job.claimed_at is None
+    assert print_job.claim_expires_at is None
+
+
+@pytest.mark.django_db
+def test_print_worker_token_is_hashed(print_worker: PrintWorker) -> None:
+    assert print_worker.token_hash != "test-worker-token"
+    assert print_worker.check_token("test-worker-token")
+    assert not print_worker.check_token("wrong-token")
+
+
+@pytest.mark.django_db
+def test_print_job_spooler_job_id_validation(print_job: PrintJob) -> None:
+    print_job.spooler_job_id = 4_294_967_295
+    print_job.full_clean()
+
+    for job_id in (0, 4_294_967_296):
+        print_job.spooler_job_id = job_id
+        with pytest.raises(ValidationError) as exc:
+            print_job.full_clean()
+        assert "spooler_job_id" in exc.value.error_dict
+
+
+@pytest.mark.django_db(transaction=True)
+def test_print_job_claim_fields_must_be_consistent(
+    print_job: PrintJob, print_worker: PrintWorker
+) -> None:
+    print_job.claimed_by = print_worker
+    with pytest.raises(IntegrityError):
+        print_job.save()
+
+
+@pytest.mark.django_db
+def test_print_worker_deletion_is_protected_when_claims_exist(
+    print_job: PrintJob, print_worker: PrintWorker
+) -> None:
+    now = print_job.requested_at
+    print_job.claimed_by = print_worker
+    print_job.claimed_at = now
+    print_job.claim_expires_at = now
+    print_job.save()
+
+    with pytest.raises(ProtectedError):
+        print_worker.delete()
 
 
 @pytest.mark.django_db
@@ -290,9 +344,13 @@ def test_approved_table_names_and_indexes() -> None:
     assert Printer._meta.db_table == "printers"
     assert PrintJob._meta.db_table == "print_jobs"
     assert PrintEvent._meta.db_table == "print_events"
+    assert PrintWorker._meta.db_table == "print_workers"
     assert {index.name for index in Label._meta.indexes} == {
         "ix_labels_serial_number",
         "ix_labels_created_at",
     }
-    assert {index.name for index in PrintJob._meta.indexes} == {"ix_print_jobs_status_requested"}
+    assert {index.name for index in PrintJob._meta.indexes} == {
+        "ix_print_jobs_status_requested",
+        "ix_print_jobs_claim_expires",
+    }
     assert {index.name for index in PrintEvent._meta.indexes} == {"ix_print_events_job_occurred"}

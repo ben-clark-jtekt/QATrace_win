@@ -15,6 +15,7 @@ Current implemented functionality includes:
 - Fixed application-defined label metadata snapshots with versioning
 - Network printer configuration and activation state
 - Print-job and reprint-job records
+- Print-worker identity, hashed credentials, and job-claim state
 - Append-oriented print-job lifecycle event history
 - Guided label data entry with fixed metadata and duplicate confirmation
 - Django Admin inspection and management for the printing domain
@@ -120,6 +121,7 @@ The `printing` Django app owns the initial QATrace domain model:
 | `Printer`   | Configured network printing destination with host, port, and activation state. |
 | `PrintJob`  | Request to print or reprint a label, including printer selection, copy count, current lifecycle state, timestamps, latest error, and optional reference to an earlier job. |
 | `PrintEvent`| Append-oriented lifecycle history for a print job, preserving event type, time, message, and structured context. |
+| `PrintWorker`| Registered Windows print-worker identity, hashed token, activation state, and last-seen timestamp used for atomic job claims. |
 
 A label may have many print jobs. Reprinting creates another `PrintJob` linked
 to the same `Label`; it must not create another label merely to represent a
@@ -259,6 +261,8 @@ Only the following project documents currently exist:
 - `docs/development.md` — development workflow, environment variables,
   testing, and migrations
 - `docs/deployment.md` — production runtime and deployment considerations
+- `docs/windows-print-worker.md` — Windows PDF print-worker architecture,
+  claiming protocol, authentication, and recovery rules
 - `schemas/qat_trace_drawdb.json` — approved initial labeling and printing
   schema artifact
 

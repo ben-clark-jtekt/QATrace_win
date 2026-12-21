@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.http import HttpRequest
 
-from .models import Label, Printer, PrintEvent, PrintJob
+from .models import Label, Printer, PrintEvent, PrintJob, PrintWorker
 
 
 @admin.register(Label)
@@ -21,6 +21,17 @@ class PrinterAdmin(admin.ModelAdmin):
     list_filter = ("is_active",)
     search_fields = ("name", "host")
     readonly_fields = ("created_at",)
+
+
+@admin.register(PrintWorker)
+class PrintWorkerAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active", "last_seen_at", "created_at")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
+    readonly_fields = ("token_hash", "last_seen_at", "created_at")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
 
 
 class PrintEventInline(admin.TabularInline):
@@ -41,11 +52,21 @@ class PrintJobAdmin(admin.ModelAdmin):
         "status",
         "copies",
         "requested_at",
+        "claimed_by",
+        "spooler_job_id",
         "reprint_of",
     )
-    list_filter = ("status", "requested_at", "printer")
-    search_fields = ("label__serial_number", "printer__name", "error_message")
-    readonly_fields = ("requested_at", "submitted_at", "finished_at")
+    list_filter = ("status", "requested_at", "printer", "claimed_by")
+    search_fields = ("label__serial_number", "printer__name", "claimed_by__name", "error_message")
+    readonly_fields = (
+        "requested_at",
+        "submitted_at",
+        "finished_at",
+        "claimed_by",
+        "claimed_at",
+        "claim_expires_at",
+        "spooler_job_id",
+    )
     autocomplete_fields = ("label", "printer", "requested_by", "reprint_of")
     inlines = (PrintEventInline,)
 
