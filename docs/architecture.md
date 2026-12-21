@@ -2,143 +2,166 @@
 
 ## Overview
 
-django-business-app-starter is a reusable Django foundation for internal
-business applications. It ships a working Django-on-PostgreSQL stack —
-containers, settings, tooling, CI, and documentation — with no domain
-models. Build your application on top of it; the infrastructure is meant
-to be conventional and boring.
+QATrace is an internal quality assurance application for laboratory labeling,
+print-job management, and historical traceability. It is built on the imported
+Django/PostgreSQL foundation from `django-business-app-starter` and is being
+developed incrementally.
+
+The current implementation establishes the labeling and printing persistence
+layer. It provides domain models, database constraints, migrations, Django
+Admin registration, and tests. It does not yet implement complete label
+preview, ZPL generation, physical printer communication, or end-to-end
+operator workflows.
 
 ## Repository structure
 
-```
+```text
 .
-├── app/                    # Django project
-│   ├── manage.py           # Django CLI (defaults to development settings)
-│   ├── config/             # project package: urls, views, wsgi/asgi, settings/
-│   ├── gunicorn.conf.py    # production server configuration
-│   ├── templates/          # project-level Django templates
-│   ├── static/             # project-level static assets
-│   └── tests/              # pytest suite
-├── docs/                   # Architecture, development, and deployment docs
-├── scripts/                # Operational scripts (check_db.py)
-├── .github/workflows/      # CI (ruff, gitleaks, pytest, compose, image build)
-├── Dockerfile              # Multi-stage application image
-├── docker-compose.yml      # Production-shaped base: web + db
-├── docker-compose.override.yml  # Development overlay (auto-merged)
-├── pyproject.toml          # Project metadata, deps, ruff/pytest config
-├── uv.lock                 # Locked dependency graph (committed)
-├── Makefile                # Uniform operational commands
-├── .env.example            # Documented environment defaults
-├── .env                    # Local secrets/config — git-ignored
-├── .dockerignore           # Image build-context exclusions
-└── .gitignore
+├── app/                         # Django project
+│   ├── manage.py                # Django CLI; development settings by default
+│   ├── config/                  # project package: URLs, probes, settings, WSGI/ASGI
+│   ├── printing/                # QATrace labeling and printing domain app
+│   ├── templates/               # project-level Django templates
+│   ├── static/                  # project-level static assets
+│   └── tests/                   # project-level pytest suite
+├── docs/                        # architecture, development, deployment docs
+├── schemas/                     # approved design/schema artifacts
+├── scripts/                     # operational scripts (check_db.py)
+├── Dockerfile                   # multi-stage production image
+├── docker-compose.yml           # production-shaped web + db services
+├── docker-compose.override.yml  # development overlay
+├── Makefile                     # uniform operational commands
+├── pyproject.toml               # dependencies and tool configuration
+└── uv.lock                      # committed locked dependency graph
 ```
 
-## Django application structure
+Root-level `print_test*.py` files may exist as earlier local prototypes. They
+are not installed Django applications and are not part of the implemented
+`printing` domain.
 
-The project package is `app/config`. It contains only project
-infrastructure — URL routing, the homepage and probe views, WSGI/ASGI
-entry points, and the settings package. There are deliberately no domain
-apps: the starter demonstrates that the stack works, not a business use
-case.
+## Django structure
 
-### Settings organization
+The project package is `app/config`. It contains project infrastructure:
+settings, root URL routing, the starter landing page, health/readiness probes,
+and WSGI/ASGI entry points. Domain behavior belongs in dedicated Django apps.
 
-Split settings under `app/config/settings/`:
+The installed domain app is `app/printing`. It owns the initial QATrace schema:
 
-| Module                        | Use                                             |
-|-------------------------------|-------------------------------------------------|
-| `base.py`                     | Shared configuration; not used directly         |
-| `development.py`              | Local dev (compose `web`, `manage.py` default)  |
-| `production.py`               | Deployed (default for `wsgi.py`/`asgi.py`)      |
-| `test.py`                     | pytest via pytest-django                        |
+| Model | Responsibility |
+|---|---|
+| `Label` | Persistent label record containing a part serial number, fixed application metadata snapshot, metadata version, creation timestamp, and optional creator. Serial numbers are intentionally not unique. |
+| `Printer` | Configured network printing destination with a unique name, host, port, activation state, and creation timestamp. |
+| `PrintJob` | Request to print or reprint a label, including label, printer, status, copies, requester, lifecycle timestamps, latest error, and optional `reprint_of` reference. |
+| `PrintEvent` | Append-oriented lifecycle history for a print job, including event type, timestamp, message, and structured JSON details. |
 
-All configuration comes from environment variables — no secrets or hosts
-are hardcoded. `base.py` provides `env_bool`/`env_list` parsers; the
-environment modules enforce their own requirements (production raises
-`ImproperlyConfigured` without a real `SECRET_KEY` and `ALLOWED_HOSTS`).
+A label can have multiple print jobs. A reprint is another `PrintJob` pointing
+to the same `Label` and optionally to the earlier `PrintJob`; it does not
+create another label merely to represent the reprint.
+
+`PrintJob.status` records the current lifecycle state. `PrintEvent` preserves
+the event history that explains how the job reached that state. Status values
+and event types are represented with Django `TextChoices`.
+
+## Schema and integrity
+
+The initial physical schema is defined by
+`schemas/qat_trace_drawdb.json` and implemented in `app/printing/models.py`
+plus migrations.
+
+Important integrity properties include:
+
+- `labels.serial_number` is indexed but deliberately not unique.
+- `labels.metadata` and `print_events.details` use PostgreSQL JSONB.
+- Positive-value checks protect `metadata_version` and `copies`.
+- `printers.port` is constrained to `1..65535`.
+- `print_jobs.status` is constrained to the approved lifecycle values.
+- Label, printer, and event relationships use restrictive deletion behavior.
+- Reprint and user references are preserved as nullable and use `SET NULL` at
+  the database level where implemented.
+- Approved composite indexes cover job status/time and event job/time lookups.
+
+Treat schema constraints as part of the domain design. Changes to deletion
+behavior, uniqueness, relationship cardinality, or historical data require
+explicit review and explicit migrations.
+
+## Metadata model
+
+Label metadata is a fixed application-defined snapshot stored as JSONB. It is
+not a dynamic user-defined form or schema engine. `metadata_version` records
+which application metadata structure was used so historical labels remain
+interpretable.
+
+Do not add arbitrary custom-field frameworks or dynamic schema builders
+without explicit approval.
+
+## Settings organization
+
+Settings are split under `app/config/settings/`:
+
+| Module | Use |
+|---|---|
+| `base.py` | Shared configuration; includes installed apps |
+| `development.py` | Local development and Compose `web` service |
+| `production.py` | Deployed runtime; strict security requirements |
+| `test.py` | pytest via pytest-django |
+
+Configuration comes from environment variables. Production requires a real
+`SECRET_KEY` and explicit `ALLOWED_HOSTS`. Development provides a local
+insecure fallback key only for convenience.
 
 ## Containers
 
-Two services run on an internal Docker bridge network (`internal`).
-Nothing outside the network can reach the database; only the web port is
-published, and only to `WEB_BIND_ADDRESS` (default `127.0.0.1`).
+Two services run on an internal Docker bridge network:
 
-```
+```text
 host ──[127.0.0.1:8000]──► web ──[internal network]──► db
 ```
 
 ### web
 
-- Built from `Dockerfile`: `python:3.12-slim`, multi-stage.
-  - `builder` stage installs locked dependencies into `/app/.venv` with uv.
-  - `runtime` stage copies only the venv + source and runs as UID 10001.
-- Working directory `/app`; `./app` and `./scripts` are bind-mounted for
-  development so edits on the host are reflected immediately.
-- Environment comes from `.env` plus compose-level overrides
-  (`POSTGRES_HOST=db`, etc.). No credentials are baked into the image.
-- Starts only after `db` reports healthy.
-- The image CMD is Gunicorn serving `config.wsgi` (`app/gunicorn.conf.py`).
-  `docker-compose.yml` is production-shaped; `docker-compose.override.yml`
-  (auto-merged by `docker compose`) adds the dev conveniences — `manage.py
-  runserver`, `config.settings.development`, and source bind mounts.
-- `collectstatic` runs at image build; WhiteNoise middleware serves the
-  baked `STATIC_ROOT` in production while runserver serves finders in dev.
-- Exposes `/health/` (liveness — process up) and `/ready/` (readiness —
-  `SELECT 1` against PostgreSQL) for load balancers/schedulers.
+- Built from `Dockerfile` on `python:3.12-slim`.
+- Builder stage installs locked dependencies with uv.
+- Runtime runs as non-root UID 10001.
+- Production command is Gunicorn serving `config.wsgi`.
+- Development overlay runs `manage.py runserver` and bind-mounts `app/` and
+  `scripts/`.
+- Exposes `/health/` for liveness and `/ready/` for PostgreSQL readiness.
 
 ### db
 
-- `postgres:18-alpine`, initialized with database `app_db` and user
-  `app_user`; password comes from `POSTGRES_PASSWORD` in `.env`. Compose
-  fails fast if it is unset.
-- Data persists in the named volume `db-data` mounted at
-  `/var/lib/postgresql` — the layout postgres:18+ expects, which keeps data
-  in a major-version subdirectory so future `pg_upgrade` runs work across
-  the mount boundary. The volume survives `docker compose down`, restarts,
-  and container recreation.
-- Health check: `pg_isready -U app_user -d app_db`.
-- No host port is published.
+- `postgres:18-alpine`.
+- Database `app_db`, user `app_user`, password from `.env`.
+- Persistent data in the `db-data` named volume.
+- No database port is published to the host.
+
+The Compose project and image names currently remain
+`django-business-app-starter*`. They are runtime identifiers inherited from the
+foundation; changing them belongs in a dedicated infrastructure task.
 
 ## Static files
 
-`collectstatic` runs at image build time, so `STATIC_ROOT` is baked into
-the image. WhiteNoise serves it with `CompressedManifestStaticFilesStorage`
-— compressed, content-hashed filenames with far-future cache headers. In
-development, runserver serves `STATICFILES_DIRS` and app static
-directories directly; the manifest lookups fall back to plain paths.
+`collectstatic` runs during image build. WhiteNoise serves compressed,
+content-hashed files from the production image. In development, the Django dev
+server serves project and app static assets directly.
 
 ## Security boundaries
 
-- Secrets come from the environment only; `.env` is git-ignored and
-  `.env.example` carries placeholders. Gitleaks runs in pre-commit and CI.
-- The database is unreachable from the host — internal network only.
-- The web container runs as a non-root user (UID 10001).
-- Production settings enforce `DEBUG=False`, a real `SECRET_KEY`, explicit
-  `ALLOWED_HOSTS`, secure cookies, `SECURE_SSL_REDIRECT` (default on),
-  `X_FRAME_OPTIONS=DENY`, `nosniff`, and a `same-origin` referrer policy.
-  HSTS and a proxy SSL header are opt-in.
-- `/health/` and `/ready/` return only a status string — no configuration,
-  connection, or exception details.
-
-## Python dependency management
-
-- `uv` manages dependencies and the `uv.lock` lockfile.
-- Runtime deps live under `[project.dependencies]`; dev tooling under
-  `[dependency-groups].dev`.
-- `uv sync --locked` installs exactly what is locked — used both locally
-  and in the Dockerfile (`--locked --no-dev --no-install-project`).
-- Python is pinned to `>=3.12,<3.13`, matching the container base image.
+- Secrets come from environment configuration; `.env` is git-ignored.
+- PostgreSQL is reachable only on the internal Compose network.
+- The application container runs as a non-root user.
+- Production settings enforce `DEBUG=False`, secure cookies, HTTPS redirect by
+  default, denied framing, `nosniff`, and a same-origin referrer policy.
+- `/health/` and `/ready/` return only status strings, not configuration or
+  error details.
+- Gitleaks and pre-commit checks protect credentials and repository hygiene.
 
 ## Intended extension points
 
-- **Domain apps**: add Django apps under `app/` for your business logic;
-  keep `config/` as project infrastructure.
-- **Environment variables**: extend `.env.example` and the settings
-  modules together; keep the env-driven convention.
-- **Compose services**: add services to `docker-compose.yml` (shared) or
-  the override file (dev-only) as needed.
-- **CI**: extend `.github/workflows/ci.yml` with project-specific jobs.
-- **Templates/static**: `app/templates/` and `app/static/` are the shared
-  project-level locations; app-level directories are discovered
-  automatically.
+- Add future QATrace functionality in dedicated Django apps or inside
+  `printing` when it is clearly part of the same domain boundary.
+- Extend the printing workflow with explicit models, services, forms, views,
+  and migrations as approved — not speculative framework layers.
+- Extend `.env.example` and settings together for new environment
+  configuration.
+- Add Compose services only with explicit approval.
+- Extend CI and quality gates without weakening existing checks.

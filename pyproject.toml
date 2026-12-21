@@ -1,7 +1,7 @@
 [project]
-name = "django-business-app-starter"
+name = "qatrace"
 version = "0.1.0"
-description = "Reusable Django foundation for developing internal business applications."
+description = "Internal quality assurance application for laboratory labeling and printing."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

@@ -1,0 +1,164 @@
+"""Database models for QATrace label printing."""
+
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models.functions import Now
+
+
+class Label(models.Model):
+    serial_number = models.CharField(max_length=64)
+    metadata = models.JSONField(default=dict, db_default={}, blank=True)
+    metadata_version = models.SmallIntegerField(
+        default=1, db_default=1, validators=[MinValueValidator(1)]
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_default=Now())
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="labels_created",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        db_table = "labels"
+        indexes = (
+            models.Index(fields=["serial_number"], name="ix_labels_serial_number"),
+            models.Index(fields=["created_at"], name="ix_labels_created_at"),
+        )
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(metadata_version__gt=0),
+                name="ck_labels_metadata_version_positive",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return self.serial_number
+
+
+class Printer(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    host = models.CharField(max_length=255)
+    port = models.IntegerField(
+        default=9100,
+        db_default=9100,
+        validators=[MinValueValidator(1), MaxValueValidator(65535)],
+    )
+    is_active = models.BooleanField(default=True, db_default=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_default=Now())
+
+    class Meta:
+        db_table = "printers"
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(port__gte=1) & models.Q(port__lte=65535),
+                name="ck_printers_port_range",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class PrintJob(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        SENDING = "sending", "Sending"
+        SUBMITTED = "submitted", "Submitted"
+        FAILED = "failed", "Failed"
+        OUTCOME_UNKNOWN = "outcome_unknown", "Outcome unknown"
+        CANCELLED = "cancelled", "Cancelled"
+
+    label = models.ForeignKey(
+        Label,
+        on_delete=models.PROTECT,
+        related_name="print_jobs",
+    )
+    printer = models.ForeignKey(
+        Printer,
+        on_delete=models.PROTECT,
+        related_name="print_jobs",
+    )
+    status = models.CharField(
+        max_length=24,
+        choices=Status.choices,
+        default=Status.QUEUED,
+        db_default=Status.QUEUED,
+    )
+    copies = models.IntegerField(default=1, db_default=1, validators=[MinValueValidator(1)])
+    requested_at = models.DateTimeField(auto_now_add=True, db_default=Now())
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="print_jobs_requested",
+        null=True,
+        blank=True,
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    error_message = models.TextField(null=True, blank=True)
+    reprint_of = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        related_name="reprints",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        db_table = "print_jobs"
+        indexes = (
+            models.Index(fields=["status", "requested_at"], name="ix_print_jobs_status_requested"),
+        )
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(copies__gt=0),
+                name="ck_print_jobs_copies_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status__in=[
+                        "queued",
+                        "sending",
+                        "submitted",
+                        "failed",
+                        "outcome_unknown",
+                        "cancelled",
+                    ]
+                ),
+                name="ck_print_jobs_status_valid",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"Print job {self.pk} for {self.label_id}"
+
+
+class PrintEvent(models.Model):
+    class EventType(models.TextChoices):
+        JOB_QUEUED = "job_queued", "Job queued"
+        CONNECTION_STARTED = "connection_started", "Connection started"
+        DATA_SENT = "data_sent", "Data sent"
+        CONNECTION_FAILED = "connection_failed", "Connection failed"
+        JOB_CANCELLED = "job_cancelled", "Job cancelled"
+
+    print_job = models.ForeignKey(
+        PrintJob,
+        on_delete=models.PROTECT,
+        related_name="events",
+    )
+    event_type = models.CharField(max_length=32, choices=EventType.choices)
+    occurred_at = models.DateTimeField(auto_now_add=True, db_default=Now())
+    message = models.TextField(null=True, blank=True)
+    details = models.JSONField(default=dict, db_default={}, blank=True)
+
+    class Meta:
+        db_table = "print_events"
+        indexes = (
+            models.Index(fields=["print_job", "occurred_at"], name="ix_print_events_job_occurred"),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.event_type} for print job {self.print_job_id}"

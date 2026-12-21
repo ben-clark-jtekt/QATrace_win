@@ -4,28 +4,32 @@ Instructions for anyone (human or agent) working in this repository.
 
 ## Purpose
 
-**django-business-app-starter** — a reusable Django foundation for
-developing internal business applications. It provides a working
-environment with:
+**QATrace** is an internal quality assurance application intended to support
+laboratory operations. It is built on the Django foundation imported from
+`django-business-app-starter` and is being developed incrementally into a
+labeling, print-job, and traceability system.
 
-- Django 5.2 project structure and split settings
-- PostgreSQL integration
-- Docker and Docker Compose configuration
-- Environment-based configuration and secrets handling
-- Dependency management with uv
-- Testing infrastructure (pytest + pytest-django)
-- Linting and formatting (Ruff)
-- Pre-commit hooks and secret scanning (Gitleaks)
-- GitHub Actions CI
-- Makefile development commands
-- Shared templates and static assets
-- Development and deployment documentation
+Current implemented functionality includes:
+
+- Persistent label records for part serial numbers
+- Fixed application-defined label metadata snapshots with versioning
+- Network printer configuration and activation state
+- Print-job and reprint-job records
+- Append-oriented print-job lifecycle event history
+- Django Admin inspection and management for the printing domain
+- Django Admin, shared templates, and static assets
 - Health (`/health/`) and readiness (`/ready/`) checks
-- Production runtime (Gunicorn + WhiteNoise)
+- PostgreSQL persistence through Docker Compose
+- pytest, Ruff, pre-commit, Gitleaks, and GitHub Actions quality gates
 
-The starter intentionally contains no domain models or business logic —
-it demonstrates that the stack works, not a business use case. Keep it
-small, conventional, secure, and easy to understand.
+Planned QATrace capabilities include fuller label-generation workflows and
+additional quality laboratory traceability features. Do not imply that planned
+capabilities are implemented. In particular, the current implementation does
+not yet provide complete label preview, ZPL generation, physical printing, or
+operator workflows.
+
+The repository is no longer a domain-free starter. It is a QATrace application
+built on the original starter's infrastructure and development conventions.
 
 ## Approved stack
 
@@ -42,54 +46,93 @@ small, conventional, secure, and easy to understand.
 | CI                | GitHub Actions                       |
 | Security checks   | pre-commit and Gitleaks              |
 
-Do not introduce new frameworks, major dependencies, or alternative tooling
-without explicit approval (see Approval). Do not assume every listed
-component is implemented — inspect the actual repository before making
-claims about its current state.
+Do not introduce new frameworks, major dependencies, alternative tooling, new
+services, or architectural patterns without explicit approval (see Approval).
+Inspect the actual repository before assuming a documented component still
+exists or still behaves as described.
 
 ## Working principles
 
-1. **Conventional Django.** Prefer standard Django patterns and
-   configuration over custom abstractions. A developer familiar with
-   Django should find no surprises here.
-2. **Keep the foundation small.** This is a starter, not a framework. Do
-   not build plugin architectures, abstraction layers, or speculative
-   extensibility mechanisms. Domain functionality belongs in dedicated
-   Django apps added by projects built on the starter; `app/config/` is
-   project infrastructure, not a home for business logic.
-3. **Incremental, task-scoped work.** Implement only what the current task
-   specifies. Do not build ahead, scaffold unused features, or expand scope
-   on your own initiative. Stop at task boundaries and report.
-4. **Inspect before changing.** Read existing code, documentation, and
-   configuration (`README.md`, `docs/`, `pyproject.toml`, `Dockerfile`,
-   `docker-compose.yml`, this file) before making changes. Follow
-   established conventions, and identify outdated instructions rather than
-   assuming they remain accurate.
-5. **Validate before claiming done.** Run the checks relevant to your
-   change and report actual results — never claim success without running
-   them:
-   - `make lint` / `uv run --locked ruff check .` and `ruff format --check .`
-   - `make test` / `uv run --locked pytest`
-   - `make pre-commit` / `make secrets-scan` for hook and secret-scan changes
-   - `docker compose config --quiet` after touching Compose files
-   - `uv lock --check` after touching `pyproject.toml`
-   - Container health + `scripts/check_db.py` for infra changes
-6. **Security and portability.** Never commit credentials, private keys,
-   local environment files, database contents, or machine-specific
-   artifacts. `.env*` is git-ignored; keep it that way. No passwords in
-   code, images, CI, or docs — use `.env.example` for documented
-   placeholders. Avoid hardcoded infrastructure addresses,
-   deployment-specific assumptions, and environment-specific secrets.
-7. **Branches and Git workflow.** All work happens on feature branches.
-   Never commit or push directly to `main`. Use descriptive branch names
-   and descriptive commit messages explaining why.
-8. **Approval.** Get explicit approval before introducing new frameworks,
-   major dependencies, architectural changes, new services/containers, or
-   expanding a task's stated scope. When in doubt, ask.
-9. **Reporting.** On completing a task, report: design decisions and
-   assumptions, files created/modified, validation commands run and their
-   results, and outstanding issues. Flag anything ambiguous rather than
-   guessing silently.
+1. **Conventional Django architecture.** Prefer conventional Django models,
+   forms, views, services, templates, and application boundaries. Avoid
+   unnecessary abstraction layers, plugin systems, and speculative
+   extensibility. Keep `app/config/` limited to project infrastructure; domain
+   functionality belongs in dedicated Django apps.
+2. **Domain integrity.** Treat the database schema and its constraints as
+   important parts of the application design. Preserve referential integrity,
+   uniqueness rules, deletion behavior, relationship cardinality, defaults, and
+   historical records. Prefer explicit migrations, and review generated
+   migrations before applying or committing them. Do not bypass established
+   model relationships with redundant or denormalized relationships without an
+   approved design decision.
+3. **Historical traceability.** Historical records must remain reliable and
+   understandable. Use append-oriented history where appropriate rather than
+   silently overwriting prior events. Preserve the distinction between data
+   being submitted to an external system and the physical outcome being
+   confirmed. Never represent an uncertain external operation as successful.
+   Reprints must preserve the relationship to the original label and print
+   history rather than pretending to be a new label.
+4. **Fixed application metadata.** Label metadata fields are defined and
+   interpreted by the application, not by an unrestricted user-defined schema
+   engine. Preserve `metadata_version` so historical metadata remains
+   interpretable. Do not introduce arbitrary custom-field frameworks or dynamic
+   schema builders without explicit approval.
+5. **Incremental, task-scoped development.** Implement only what the current
+   task specifies. Do not scaffold roadmap features, unused extension points,
+   or speculative abstractions. Treat approved design artifacts and recorded
+   decisions as authoritative unless the task explicitly requests their
+   revision. If requirements conflict with an existing decision, stop and
+   report the conflict rather than silently changing direction.
+6. **Inspect before changing.** Read relevant code, documentation, migrations,
+   configuration, tests, and this file before editing. Follow established
+   conventions and identify outdated instructions instead of assuming they are
+   accurate.
+7. **Validate before claiming done.** Run the checks relevant to the change
+   and report actual results — never claim success without running them.
+8. **Security and portability.** Never commit credentials, private keys, local
+   environment files, database contents, or machine-specific artifacts.
+   `.env*` is git-ignored; keep it that way. No passwords in code, images, CI,
+   or docs — use `.env.example` for documented placeholders. Avoid hardcoded
+   infrastructure addresses, deployment-specific assumptions, and
+   environment-specific secrets.
+9. **Branches and Git workflow.** All work happens on feature branches. Never
+   commit or push directly to `main`. Use descriptive branch names and commit
+   messages explaining why.
+10. **Approval.** Get explicit approval before introducing new frameworks,
+    major dependencies, architectural changes, new services/containers, new
+    dynamic metadata systems, or expanding a task's stated scope. Schema
+    changes affecting existing data, historical integrity, relationship
+    cardinality, or deletion behavior require particular care and explicit
+    design review.
+11. **Reporting.** On completing a task, report: design decisions and
+    assumptions, files created/modified, validation commands run and their
+    results, and outstanding issues. Flag ambiguity rather than guessing
+    silently.
+
+## Current domain boundary
+
+The `printing` Django app owns the initial QATrace domain model:
+
+| Model       | Responsibility |
+|-------------|----------------|
+| `Label`     | Persistent label record containing a part serial number and a fixed application metadata snapshot. Serial numbers are strings and are intentionally not unique. |
+| `Printer`   | Configured network printing destination with host, port, and activation state. |
+| `PrintJob`  | Request to print or reprint a label, including printer selection, copy count, current lifecycle state, timestamps, latest error, and optional reference to an earlier job. |
+| `PrintEvent`| Append-oriented lifecycle history for a print job, preserving event type, time, message, and structured context. |
+
+A label may have many print jobs. Reprinting creates another `PrintJob` linked
+to the same `Label`; it must not create another label merely to represent a
+reprint. `PrintJob.status` is the current state, while `PrintEvent` records the
+timeline used to understand how the job reached that state.
+
+The `printing` app currently provides persistence, validation, constraints, and
+Django Admin registration. Do not claim that it provides complete label
+generation, print preview, ZPL rendering, printer communication, or end-to-end
+operator workflows until those features are implemented and validated.
+
+`app/config/` remains project infrastructure: settings, root URLs, landing
+page, probes, WSGI/ASGI, and shared configuration. Domain models and business
+behavior should not be placed there.
 
 ## Repository layout
 
@@ -98,11 +141,17 @@ app/
 ├── manage.py                  # Django CLI (defaults to development settings)
 ├── config/                    # project package: urls, views, wsgi/asgi
 │   └── settings/              # base / development / production / test
+├── printing/                  # QATrace printing domain app
+│   ├── admin.py               # Admin registration for domain models
+│   ├── migrations/            # Explicit schema migrations
+│   ├── models.py              # Label, Printer, PrintJob, PrintEvent
+│   └── tests/                 # Domain model and constraint tests
 ├── gunicorn.conf.py           # production server configuration
 ├── templates/                 # project-level Django templates
 ├── static/                    # project-level static assets
-└── tests/                     # pytest suite (config.settings.test)
+└── tests/                     # project-level pytest suite
 docs/                          # architecture.md, development.md, deployment.md
+schemas/                       # approved schema/design artifacts
 scripts/                       # operational scripts (check_db.py)
 Dockerfile                     # multi-stage, non-root, uv-locked; CMD gunicorn
 docker-compose.yml             # production-shaped base: web + db, internal net
@@ -116,6 +165,73 @@ uv.lock                        # locked dependency graph — committed
 .env                           # local secrets — git-ignored, never commit
 ```
 
+Root-level `print_test*.py` files may exist as early local prototypes. They are
+not installed Django apps and must not be treated as the source of truth for the
+QATrace domain model.
+
+## Validation requirements
+
+Run the checks relevant to the change. When a command requires a running
+development stack, start it with `make up` first.
+
+### Python code, models, admin, and tests
+
+```sh
+make lint
+make test
+docker compose exec web python app/manage.py check
+```
+
+Equivalent locked commands, when `uv` is available locally:
+
+```sh
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest
+```
+
+If untracked local prototype files are present, scope Ruff to the tracked
+application paths when necessary (for example `app` and `scripts`) rather than
+allowing unrelated prototypes to obscure application validation.
+
+### Model or migration changes
+
+```sh
+docker compose exec web python app/manage.py check
+docker compose exec web python app/manage.py makemigrations --check --dry-run
+docker compose exec web python app/manage.py migrate --check
+make test
+```
+
+When model changes are intentional:
+
+```sh
+make makemigrations
+# Review the generated migration before applying it.
+make migrate
+make migrations
+```
+
+Inspect generated SQL or PostgreSQL constraints/indexes when schema fidelity
+matters. Migrations affecting existing data, historical integrity, relationship
+cardinality, or deletion behavior require explicit design review.
+
+### Repository and infrastructure changes
+
+```sh
+make pre-commit       # hook/file-format/security configuration changes
+make secrets-scan     # Gitleaks scan of the working tree
+docker compose config --quiet
+uv lock --check       # after dependency definition changes
+```
+
+Validate container health and `scripts/check_db.py` for infrastructure
+changes. Check `/health/` and `/ready/` after changes that could affect
+runtime behavior.
+
+Never report a validation result unless the corresponding command was actually
+executed.
+
 ## Environment quick reference
 
 ```sh
@@ -127,3 +243,18 @@ make migrate             # apply migrations (explicit — never auto-run)
 make db-shell            # psql into the application database (app_db)
 docker compose down      # stop; volume persists (-v destroys data)
 ```
+
+## Documentation
+
+Only the following project documents currently exist:
+
+- `docs/architecture.md` — starter architecture, containers, settings, and
+  security boundaries
+- `docs/development.md` — development workflow, environment variables,
+  testing, and migrations
+- `docs/deployment.md` — production runtime and deployment considerations
+- `schemas/qat_trace_drawdb.json` — approved initial labeling and printing
+  schema artifact
+
+Treat repository code and approved schema artifacts as the source of truth when
+older prose conflicts with current implementation.
