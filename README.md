@@ -1,28 +1,22 @@
-# QATrace_win
-QATrace is an integrated application designed to support quality laboratory operations through centralized label generation, print-job management, and historical traceability data management.
+# QATrace
 
-## Starter foundation
+QATrace is an internal quality assurance application for laboratory labeling
+and printing. It is built on the imported `django-business-app-starter`
+foundation and is being developed incrementally.
 
-This project is based on `ben-clark-jtekt/django-business-app-starter`.
-The Django foundation has been imported; QATrace-specific business functionality
-has not yet been implemented. Existing root-level `print_test*.py` scripts are
-preserved as prototypes and are not integrated into the Django application.
+The current implementation provides the initial labeling and printing domain:
 
-## What's included
+- `Label` — persistent part serial number and fixed application metadata
+- `Printer` — configured network printing destination and activation state
+- `PrintJob` — print or reprint request with lifecycle state and copy count
+- `PrintEvent` — append-oriented history for print-job lifecycle events
 
-- Django 5.2 project with split settings (development / production / test)
-- PostgreSQL 18 with a persistent volume and health checks
-- Docker multi-stage image running Gunicorn as a non-root user
-- Docker Compose development environment (auto-merged dev overlay)
-- Environment-based configuration via `.env`
-- Django Admin, shared templates, and static assets (WhiteNoise)
-- Liveness (`/health/`) and readiness (`/ready/`) endpoints
-- pytest + pytest-django test suite
-- Ruff linting and formatting
-- pre-commit hooks and Gitleaks secret scanning
-- GitHub Actions CI (lint → secret scan → tests → image build)
-- Makefile with standard development commands
-- uv dependency management with a committed `uv.lock`
+Django Admin registration, PostgreSQL constraints, migrations, and model tests
+are implemented for these entities. Complete label preview, ZPL rendering,
+physical printer submission, and operator workflows are not implemented yet.
+
+Root-level `print_test*.py` files are earlier local prototypes. They are not
+installed Django apps or part of the implemented printing domain.
 
 ## Stack
 
@@ -32,8 +26,7 @@ Gunicorn · uv · Ruff · pytest
 ## Prerequisites
 
 - Docker Engine with Compose V2 (`docker compose version`)
-- `uv` (https://docs.astral.sh/uv/) — manages Python 3.12; no system
-  Python install required
+- `uv` (https://docs.astral.sh/uv/) — manages Python 3.12
 - GNU make
 
 ## Initial setup
@@ -60,7 +53,7 @@ curl -s http://127.0.0.1:8000/ready/      # {"status": "ready"}
 
 `.env` holds local configuration and secrets; it is git-ignored. See
 `.env.example` and [docs/development.md](docs/development.md) for the full
-variable list. `POSTGRES_PASSWORD` is required; everything else has safe
+variable list. `POSTGRES_PASSWORD` is required; other values have safe
 development defaults.
 
 ## Starting and stopping
@@ -79,6 +72,9 @@ Admin lives at `/admin/`. Create a login after migrating:
 ```sh
 docker compose exec web python app/manage.py createsuperuser
 ```
+
+The printing app's label, printer, print-job, and print-event records are
+registered for inspection and management.
 
 ## Tests and linting
 
@@ -99,24 +95,30 @@ make migrations       # show applied vs pending
 make migrate          # apply pending migrations
 ```
 
+Review generated migrations before applying them. Schema changes affecting
+historical records, referential integrity, or deletion behavior require
+particular care.
+
 ## Development vs production
 
 `docker-compose.yml` is production-shaped (Gunicorn +
 `config.settings.production`). `docker-compose.override.yml` merges in
-development conveniences automatically — `runserver`, development
-settings, and source bind mounts — so `make up` gives you a dev
-environment. See [docs/deployment.md](docs/deployment.md) for running the
-production configuration and what a real deployment still needs.
+development conveniences automatically — `runserver`, development settings,
+and source bind mounts — so `make up` gives you a development environment.
+See [docs/deployment.md](docs/deployment.md) for the production configuration.
 
-The imported package name, Compose project/image names, and starter branding
-are unchanged for now. Specialize these before running alongside the source
-starter to avoid sharing its Compose project resources.
+The Compose project and image names still use `django-business-app-starter`
+because they are runtime identifiers imported with the foundation. Rename them
+in a dedicated infrastructure change if they will conflict with a parallel
+starter deployment.
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md) — structure, containers,
-  settings, and security boundaries
-- [docs/development.md](docs/development.md) — daily workflow, env vars,
-  testing, and migrations
-- [docs/deployment.md](docs/deployment.md) — production runtime and
-  deployment checklist
+- [docs/architecture.md](docs/architecture.md) — QATrace structure, domain
+  boundary, containers, settings, and security boundaries
+- [docs/development.md](docs/development.md) — daily workflow, environment
+  variables, testing, and migrations
+- [docs/deployment.md](docs/deployment.md) — production runtime and deployment
+  considerations
+- [schemas/qat_trace_drawdb.json](schemas/qat_trace_drawdb.json) — approved
+  initial labeling and printing schema

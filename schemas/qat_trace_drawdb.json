@@ -1,0 +1,485 @@
+{
+  "title": "QATrace - Initial Labeling and Printing Schema",
+  "database": "postgresql",
+  "tables": [
+    {
+      "id": 1,
+      "name": "labels",
+      "x": 80,
+      "y": 100,
+      "width": 300,
+      "fields": [
+        {
+          "id": 101,
+          "name": "id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": true,
+          "comment": "Primary key."
+        },
+        {
+          "id": 102,
+          "name": "serial_number",
+          "type": "VARCHAR(64)",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Fixed-format production part serial number. Indexed but deliberately not unique; one serial may have multiple label records."
+        },
+        {
+          "id": 103,
+          "name": "metadata",
+          "type": "JSONB",
+          "default": "'{}'::jsonb",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Snapshot of fixed application-defined label metadata, such as shift and operator. The application controls allowed keys and validation; this is not a user-configurable schema."
+        },
+        {
+          "id": 104,
+          "name": "metadata_version",
+          "type": "SMALLINT",
+          "default": "1",
+          "check": "metadata_version > 0",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Version of the application metadata structure used when this label record was created."
+        },
+        {
+          "id": 105,
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "default": "CURRENT_TIMESTAMP",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Timestamp when the label record was created."
+        },
+        {
+          "id": 106,
+          "name": "created_by_id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "Logical reference to Django AUTH_USER_MODEL; the user table is outside this domain diagram."
+        }
+      ],
+      "comment": "A persisted label record. It captures the serial number and metadata snapshot independently of any print request. Multiple labels may exist for the same serial number.",
+      "indices": [
+        {
+          "name": "ix_labels_serial_number",
+          "unique": false,
+          "fields": [
+            "serial_number"
+          ]
+        },
+        {
+          "name": "ix_labels_created_at",
+          "unique": false,
+          "fields": [
+            "created_at"
+          ]
+        }
+      ],
+      "color": "#dbeafe"
+    },
+    {
+      "id": 2,
+      "name": "printers",
+      "x": 500,
+      "y": 100,
+      "width": 280,
+      "fields": [
+        {
+          "id": 201,
+          "name": "id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": true,
+          "comment": "Primary key."
+        },
+        {
+          "id": 202,
+          "name": "name",
+          "type": "VARCHAR(100)",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": true,
+          "notNull": true,
+          "increment": false,
+          "comment": "Human-readable printer name."
+        },
+        {
+          "id": 203,
+          "name": "host",
+          "type": "VARCHAR(255)",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Printer hostname or IP address."
+        },
+        {
+          "id": 204,
+          "name": "port",
+          "type": "INTEGER",
+          "default": "9100",
+          "check": "port BETWEEN 1 AND 65535",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Raw TCP printing port; defaults to 9100 for typical network-connected Zebra printers."
+        },
+        {
+          "id": 205,
+          "name": "is_active",
+          "type": "BOOLEAN",
+          "default": "true",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Whether this printer is available for new print jobs."
+        },
+        {
+          "id": 206,
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "default": "CURRENT_TIMESTAMP",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Timestamp when the printer was added."
+        }
+      ],
+      "comment": "A configured network printer. The initial implementation targets direct raw TCP printing; the model can be extended with other connection types later.",
+      "indices": [],
+      "color": "#dcfce7"
+    },
+    {
+      "id": 3,
+      "name": "print_jobs",
+      "x": 500,
+      "y": 470,
+      "width": 320,
+      "fields": [
+        {
+          "id": 301,
+          "name": "id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": true,
+          "comment": "Primary key."
+        },
+        {
+          "id": 302,
+          "name": "label_id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Label requested for printing."
+        },
+        {
+          "id": 303,
+          "name": "printer_id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Printer selected for this print request."
+        },
+        {
+          "id": 304,
+          "name": "status",
+          "type": "VARCHAR(24)",
+          "default": "queued",
+          "check": "status IN ('queued', 'sending', 'submitted', 'failed', 'outcome_unknown', 'cancelled')",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Current lifecycle state. Submitted means data was sent over the network, not that physical output was verified. outcome_unknown means the connection ended after transmission may have begun; do not blindly retry."
+        },
+        {
+          "id": 305,
+          "name": "copies",
+          "type": "INTEGER",
+          "default": "1",
+          "check": "copies > 0",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Number of copies requested in this job."
+        },
+        {
+          "id": 306,
+          "name": "requested_at",
+          "type": "TIMESTAMPTZ",
+          "default": "CURRENT_TIMESTAMP",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Timestamp when the print request was created."
+        },
+        {
+          "id": 307,
+          "name": "requested_by_id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "Logical reference to Django AUTH_USER_MODEL; the user table is outside this domain diagram."
+        },
+        {
+          "id": 308,
+          "name": "submitted_at",
+          "type": "TIMESTAMPTZ",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "When the application successfully handed the print data to the network connection."
+        },
+        {
+          "id": 309,
+          "name": "finished_at",
+          "type": "TIMESTAMPTZ",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "When processing ended, for example after submission, failure, or cancellation."
+        },
+        {
+          "id": 310,
+          "name": "error_message",
+          "type": "TEXT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "Latest processing error, if any. Detailed history belongs in print_events."
+        },
+        {
+          "id": 311,
+          "name": "reprint_of_id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "Optional self-reference to the earlier print job when this request is a reprint."
+        }
+      ],
+      "comment": "One requested print operation for a label. Reprints create additional print jobs referencing the same label; they do not create another label or traceability record. Ambiguous network outcomes are retained for operator review to reduce accidental duplicate printing.",
+      "indices": [
+        {
+          "name": "ix_print_jobs_status_requested",
+          "unique": false,
+          "fields": [
+            "status",
+            "requested_at"
+          ]
+        }
+      ],
+      "color": "#fef3c7"
+    },
+    {
+      "id": 4,
+      "name": "print_events",
+      "x": 930,
+      "y": 470,
+      "width": 300,
+      "fields": [
+        {
+          "id": 401,
+          "name": "id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": true,
+          "comment": "Primary key."
+        },
+        {
+          "id": 402,
+          "name": "print_job_id",
+          "type": "BIGINT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Print job associated with this event."
+        },
+        {
+          "id": 403,
+          "name": "event_type",
+          "type": "VARCHAR(32)",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Event such as job_queued, connection_started, data_sent, connection_failed, or job_cancelled."
+        },
+        {
+          "id": 404,
+          "name": "occurred_at",
+          "type": "TIMESTAMPTZ",
+          "default": "CURRENT_TIMESTAMP",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Timestamp when this event occurred."
+        },
+        {
+          "id": 405,
+          "name": "message",
+          "type": "TEXT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "Human-readable event description or error summary."
+        },
+        {
+          "id": 406,
+          "name": "details",
+          "type": "JSONB",
+          "default": "'{}'::jsonb",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "Structured event context, such as connection duration, network error code, or worker information."
+        }
+      ],
+      "comment": "Append-only lifecycle history for a print job. Events provide the detailed timeline while print_jobs.status stores the current state. Events should not be edited or deleted through normal application workflows.",
+      "indices": [
+        {
+          "name": "ix_print_events_job_occurred",
+          "unique": false,
+          "fields": [
+            "print_job_id",
+            "occurred_at"
+          ]
+        }
+      ],
+      "color": "#f3e8ff"
+    }
+  ],
+  "relationships": [
+    {
+      "startTableId": 1,
+      "startFieldId": 101,
+      "endTableId": 3,
+      "endFieldId": 302,
+      "name": "fk_print_jobs_label",
+      "cardinality": "one_to_many",
+      "updateConstraint": "No action",
+      "deleteConstraint": "Restrict",
+      "id": 1
+    },
+    {
+      "startTableId": 2,
+      "startFieldId": 201,
+      "endTableId": 3,
+      "endFieldId": 303,
+      "name": "fk_print_jobs_printer",
+      "cardinality": "one_to_many",
+      "updateConstraint": "No action",
+      "deleteConstraint": "Restrict",
+      "id": 2
+    },
+    {
+      "startTableId": 3,
+      "startFieldId": 301,
+      "endTableId": 4,
+      "endFieldId": 402,
+      "name": "fk_print_events_print_job",
+      "cardinality": "one_to_many",
+      "updateConstraint": "No action",
+      "deleteConstraint": "Restrict",
+      "id": 3
+    },
+    {
+      "startTableId": 3,
+      "startFieldId": 301,
+      "endTableId": 3,
+      "endFieldId": 311,
+      "name": "fk_print_jobs_reprint_of",
+      "cardinality": "one_to_many",
+      "updateConstraint": "No action",
+      "deleteConstraint": "Set null",
+      "id": 4
+    }
+  ],
+  "notes": [],
+  "subjectAreas": [],
+  "types": [],
+  "enums": []
+}
