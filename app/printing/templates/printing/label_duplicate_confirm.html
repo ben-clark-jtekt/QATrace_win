@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Duplicate Serial · QATrace{% endblock %}
+
+{% block content %}
+<h1>Confirm Duplicate Serial Number</h1>
+
+<div class="warning-panel" role="alert">
+    <strong>This serial number already exists.</strong>
+    <p>
+        {{ duplicate_count }} existing label{{ duplicate_count|pluralize }} uses
+        serial number <strong>{{ form_data.serial_number }}</strong>. Confirm only if a
+        separate label record is required.
+    </p>
+</div>
+
+<dl class="summary-list">
+    <dt>Serial Number</dt>
+    <dd>{{ form_data.serial_number }}</dd>
+    <dt>Line</dt>
+    <dd>{{ form_data.line }}</dd>
+    <dt>Shift</dt>
+    <dd>{{ form_data.shift }}</dd>
+    <dt>Operator Name</dt>
+    <dd>{{ form_data.operator_name }}</dd>
+</dl>
+
+<form method="post" class="action-row">
+    {% csrf_token %}
+    <button type="submit" name="duplicate_action" value="confirm" class="primary-action">
+        Create Another Label
+    </button>
+    <button type="submit" name="duplicate_action" value="cancel" class="secondary-action">
+        Cancel
+    </button>
+</form>
+{% endblock %}
