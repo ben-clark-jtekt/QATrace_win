@@ -18,6 +18,12 @@ Current implemented functionality includes:
 - Print-worker identity, hashed credentials, and job-claim state
 - Append-oriented print-job lifecycle event history
 - Guided label data entry with fixed metadata and duplicate confirmation
+- Operator print-job queueing, monitoring, cancellation review, and reprints
+- Authenticated Windows worker claim, event, and outcome API endpoints
+- Standalone Windows print worker (`worker/`) that claims jobs, renders a
+  3x4 inch label PDF (serial, line, shift, operator, Eastern timestamp,
+  Code 128 barcode, QR code), submits via SumatraPDF to the Windows Print
+  Spooler, and reports spooler `JobId`/outcomes
 - Django Admin inspection and management for the printing domain
 - Django Admin, shared templates, and static assets
 - Health (`/health/`) and readiness (`/ready/`) checks
@@ -27,8 +33,9 @@ Current implemented functionality includes:
 Planned QATrace capabilities include fuller label-generation workflows and
 additional quality laboratory traceability features. Do not imply that planned
 capabilities are implemented. In particular, the current implementation does
-not yet provide complete label preview, ZPL generation, physical printing, or
-broader operator workflows.
+not yet provide complete label preview, ZPL generation, confirmed physical
+print outcomes (`submitted` means spooler acceptance only), a Windows service
+wrapper, or broader operator workflows.
 
 The repository is no longer a domain-free starter. It is a QATrace application
 built on the original starter's infrastructure and development conventions.
@@ -129,10 +136,15 @@ reprint. `PrintJob.status` is the current state, while `PrintEvent` records the
 timeline used to understand how the job reached that state.
 
 The `printing` app currently provides persistence, validation, constraints,
-Django Admin registration, and guided label data entry at `/labels/new/`. Do
-not claim that it provides complete label generation, print preview, ZPL
-rendering, printer communication, or end-to-end print workflows until those
-features are implemented and validated.
+Django Admin registration, guided label data entry at `/labels/new/`, operator
+print-job management at `/print-jobs/`, and authenticated worker endpoints
+under `/api/printing/worker/`. A separate Windows PDF worker exists under
+`worker/` with its own environment, tests, and README. Real-queue validation
+confirmed deterministic spooler matching on local/paused queues; shared
+server-forwarded queues can produce `outcome_unknown` when the job leaves the
+local `EnumJobs` view. Do not claim physical print confirmation or
+exactly-once printing. See `docs/windows-print-worker.md` for validation
+status and outstanding verification.
 
 `app/config/` remains project infrastructure: settings, root URLs, landing
 page, probes, WSGI/ASGI, and shared configuration. Domain models and business
@@ -161,6 +173,7 @@ app/
 docs/                          # architecture.md, development.md, deployment.md
 schemas/                       # approved schema/design artifacts
 scripts/                       # operational scripts (check_db.py)
+worker/                        # standalone Windows PDF worker (separate env)
 Dockerfile                     # multi-stage, non-root, uv-locked; CMD gunicorn
 docker-compose.yml             # production-shaped base: web + db, internal net
 docker-compose.override.yml    # dev overlay: runserver, dev settings, mounts
@@ -201,6 +214,21 @@ uv run --locked pytest
 If untracked local prototype files are present, scope Ruff to the tracked
 application paths when necessary (for example `app` and `scripts`) rather than
 allowing unrelated prototypes to obscure application validation.
+
+### Windows worker (worker/)
+
+The worker has its own environment and tests; its Windows APIs are mocked so
+the suite runs on Linux/CI:
+
+```sh
+cd worker
+python -m pip install -e . pytest==8.3.4
+pytest
+ruff check src tests
+```
+
+Worker `work/` artifacts, `worker.toml`, and `*.local.toml` are git-ignored —
+never commit credentials, generated PDFs, or probe scripts.
 
 ### Model or migration changes
 

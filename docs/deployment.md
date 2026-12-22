@@ -134,5 +134,8 @@ intentionally out of scope:
 - Health-check wiring — `/health/` and `/ready/` exist but must be consumed by
   the scheduler, proxy, or monitoring system.
 - Monitoring and log shipping — logs currently go to stdout only.
-- Printer network access — the deployed application must be able to reach any
-  physical printer destinations configured in `printing.Printer`.
+- Print workstation access — physical printing is performed by the standalone
+  Windows worker (`worker/`), not the Django container. Windows workstations
+  need the printers installed under names matching `printing.Printer.name`,
+  SumatraPDF, the worker environment, and HTTPS/HTTP access to QATrace. The
+  Django side stores only printer names; it never contacts printers.

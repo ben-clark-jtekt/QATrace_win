@@ -211,6 +211,13 @@ cython_debug/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
 
+# QATrace Windows worker runtime artifacts
+worker/.venv/
+worker/work/
+worker/worker.toml
+worker/*.local.toml
+.worker-probe-venv/
+
 # Ruff stuff:
 .ruff_cache/
 

@@ -13,11 +13,18 @@ The current implementation provides the initial labeling and printing domain:
 - `PrintWorker` — registered Windows print-worker identity and hashed token
 - Guided label data entry at `/labels/new/`, including fixed metadata capture
   and confirmation before creating a duplicate serial number
+- Print-job queueing and monitoring at `/print-jobs/`, plus authenticated
+  Windows-worker claim, event, and outcome endpoints
 
 Django Admin registration, PostgreSQL constraints, migrations, and tests are
-implemented for these entities. Complete label preview, PDF rendering,
-physical printer submission, and broader operator workflows are not
-implemented yet.
+implemented for these entities. A standalone Windows PDF worker under
+`worker/` claims jobs, renders a 3x4 inch traceability label (serial,
+line, shift, operator, Eastern timestamp, Code 128 barcode, and QR code), and
+submits it through SumatraPDF to the Windows Print Spooler. Real-queue
+validation has confirmed deterministic document matching on local queues;
+shared print-server queues can report `outcome_unknown` when the job leaves
+the local view too quickly. See
+[docs/windows-print-worker.md](docs/windows-print-worker.md).
 
 Root-level `print_test*.py` files are earlier local prototypes. They are not
 installed Django apps or part of the implemented printing domain.
@@ -124,5 +131,9 @@ starter deployment.
   variables, testing, and migrations
 - [docs/deployment.md](docs/deployment.md) — production runtime and deployment
   considerations
+- [docs/windows-print-worker.md](docs/windows-print-worker.md) — Windows print
+  worker architecture, API contract, and validation status
+- [worker/README.md](worker/README.md) — Windows worker setup, configuration,
+  startup, and printer onboarding
 - [schemas/qat_trace_drawdb.json](schemas/qat_trace_drawdb.json) — approved
   initial labeling and printing schema

@@ -83,9 +83,10 @@ probes, templates, and WSGI/ASGI entry points.
 `app/printing` contains the implemented QATrace domain:
 
 - `Label` — serial number and fixed application metadata snapshot
-- `Printer` — configured network printer
+- `Printer` — configured printer destination matched by exact Windows name
 - `PrintJob` — print or reprint request and current lifecycle state
 - `PrintEvent` — append-oriented lifecycle history
+- `PrintWorker` — registered Windows print-worker identity and hashed token
 
 Use conventional Django application boundaries. Do not put printing domain
 models or business behavior in `app/config`.
@@ -154,8 +155,10 @@ appropriate network and environment settings.
 
 Existing project tests cover the probes and starter views. `app/printing/tests`
 covers model creation, validation, duplicate serial numbers, JSON metadata,
-relationships, reprint links, status behavior, event history, and deletion
-behavior.
+relationships, reprint links, status behavior, event history, deletion
+behavior, operator print-job workflows, the `createprintworker` command, and
+the worker API. The standalone worker suite lives in `worker/tests` with all
+Windows APIs mocked.
 
 ## Linting, formatting, and security checks
 
@@ -174,10 +177,13 @@ as part of another task.
 
 | URL | Purpose |
 |---|---|
-| `/` | Current starter landing page |
+| `/` | Landing page |
 | `/health/` | Liveness — `200 {"status": "ok"}` while the process runs |
 | `/ready/` | Readiness — `200 {"status": "ready"}` if `SELECT 1` succeeds, otherwise `503` |
 | `/admin/` | Django Admin, including printing domain records |
+| `/labels/new/` | Guided label data entry with duplicate-serial confirmation |
+| `/print-jobs/` | Operator print-job queueing, filtering, detail, cancellation, reprint |
+| `/api/printing/worker/` | Authenticated Windows worker claim/event/outcome endpoints |
 
 The distinction between liveness and readiness matters: `/health/` does not
 touch PostgreSQL, while `/ready/` gates whether the app can currently serve
