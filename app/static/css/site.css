@@ -192,3 +192,29 @@ a {
 .summary-list dd {
     margin: 0;
 }
+
+.data-table {
+    width: 100%;
+    margin-top: 1.25rem;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    background: #fff;
+}
+
+.data-table th,
+.data-table td {
+    padding: 0.55rem;
+    border: 1px solid #d8dce1;
+    text-align: left;
+    vertical-align: top;
+}
+
+.data-table th {
+    background: #eef1f4;
+}
+
+hr {
+    margin: 1.5rem 0;
+    border: 0;
+    border-top: 1px solid #d8dce1;
+}

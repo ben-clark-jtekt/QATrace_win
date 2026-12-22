@@ -127,6 +127,7 @@ class PrintJob(models.Model):
         null=True,
         blank=True,
     )
+    submission_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
     spooler_job_id = models.BigIntegerField(
         null=True,
         blank=True,
@@ -220,6 +221,7 @@ class PrintEvent(models.Model):
     occurred_at = models.DateTimeField(auto_now_add=True, db_default=Now())
     message = models.TextField(null=True, blank=True)
     details = models.JSONField(default=dict, db_default={}, blank=True)
+    worker_event_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
 
     class Meta:
         db_table = "print_events"

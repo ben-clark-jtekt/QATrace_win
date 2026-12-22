@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Print Request · QATrace{% endblock %}
+
+{% block content %}
+<h1>Confirm Print Request</h1>
+<p>Review the existing label and selected Windows printer before queueing this request.</p>
+
+<dl class="summary-list">
+    <dt>Label ID</dt>
+    <dd>{{ form.cleaned_data.label.pk }}</dd>
+    <dt>Serial Number</dt>
+    <dd>{{ form.cleaned_data.label.serial_number }}</dd>
+    <dt>Line</dt>
+    <dd>{{ form.cleaned_data.label.metadata.line }}</dd>
+    <dt>Shift</dt>
+    <dd>{{ form.cleaned_data.label.metadata.shift }}</dd>
+    <dt>Operator Name</dt>
+    <dd>{{ form.cleaned_data.label.metadata.operator_name }}</dd>
+    <dt>Printer</dt>
+    <dd>{{ form.cleaned_data.printer.name }}</dd>
+    <dt>Copies</dt>
+    <dd>{{ form.cleaned_data.copies }}</dd>
+</dl>
+
+<form method="post" class="action-row">
+    {% csrf_token %}
+    <input type="hidden" name="label" value="{{ form.cleaned_data.label.pk }}">
+    <input type="hidden" name="printer" value="{{ form.cleaned_data.printer.pk }}">
+    <input type="hidden" name="copies" value="{{ form.cleaned_data.copies }}">
+    <input type="hidden" name="submission_token" value="{{ form.cleaned_data.submission_token }}">
+    <button type="submit" name="confirm" value="1" class="primary-action">Queue Print Job</button>
+    <a class="secondary-action" href="{% url 'printing:print_job_create' %}">Back</a>
+</form>
+{% endblock %}

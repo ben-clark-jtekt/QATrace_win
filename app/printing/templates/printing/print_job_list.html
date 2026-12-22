@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Print Jobs · QATrace{% endblock %}
+
+{% block content %}
+<h1>Print Jobs</h1>
+<p><a href="{% url 'printing:print_job_create' %}">Queue a new print job</a></p>
+
+<form method="get" class="entry-form">
+    <div class="form-grid">
+        <div class="form-field">
+            <label for="{{ filter_form.status.id_for_label }}">Status</label>
+            {{ filter_form.status }}
+        </div>
+        <div class="form-field">
+            <label for="{{ filter_form.printer.id_for_label }}">Printer</label>
+            {{ filter_form.printer }}
+        </div>
+        <div class="form-field">
+            <label for="{{ filter_form.serial_number.id_for_label }}">Serial Number</label>
+            {{ filter_form.serial_number }}
+        </div>
+        <div class="form-field">
+            <label for="{{ filter_form.requested_date.id_for_label }}">Requested Date</label>
+            {{ filter_form.requested_date }}
+        </div>
+    </div>
+    <button type="submit" class="secondary-action">Filter</button>
+</form>
+
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Job</th>
+            <th>Serial Number</th>
+            <th>Printer</th>
+            <th>Copies</th>
+            <th>Status</th>
+            <th>Worker</th>
+            <th>Spooler Job</th>
+            <th>Requested</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for job in page.object_list %}
+            <tr>
+                <td><a href="{% url 'printing:print_job_detail' job.pk %}">#{{ job.pk }}</a></td>
+                <td>{{ job.label.serial_number }}</td>
+                <td>{{ job.printer.name }}</td>
+                <td>{{ job.copies }}</td>
+                <td>{{ job.get_status_display }}</td>
+                <td>{{ job.claimed_by.name|default:"—" }}</td>
+                <td>{{ job.spooler_job_id|default:"—" }}</td>
+                <td>{{ job.requested_at }}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="8">No print jobs match the selected filters.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if page.paginator.num_pages > 1 %}
+    <p class="action-row">
+        {% if page.has_previous %}
+            <a href="?{{ querystring }}&page={{ page.previous_page_number }}">Previous</a>
+        {% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+            <a href="?{{ querystring }}&page={{ page.next_page_number }}">Next</a>
+        {% endif %}
+    </p>
+{% endif %}
+{% endblock %}

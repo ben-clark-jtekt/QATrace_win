@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Print Job #{{ job.pk }} · QATrace{% endblock %}
+
+{% block content %}
+<h1>Print Job #{{ job.pk }}</h1>
+
+{% if messages %}
+    <ul class="message-list" role="status">
+        {% for message in messages %}
+            <li class="message {{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+    </ul>
+{% endif %}
+
+{% if claim_expired and job.status == "sending" %}
+    <div class="warning-panel" role="alert">
+        <strong>Worker claim has expired.</strong>
+        <p>Do not resubmit until the Windows spooler state has been reconciled.</p>
+    </div>
+{% endif %}
+
+{% if job.status == "submitted" %}
+    <div class="warning-panel">
+        <strong>Windows spooler accepted this job.</strong>
+        <p>This is not confirmation that the document physically printed.</p>
+    </div>
+{% endif %}
+
+<dl class="summary-list">
+    <dt>Status</dt>
+    <dd>{{ job.get_status_display }}</dd>
+    <dt>Label</dt>
+    <dd>#{{ job.label.pk }} — {{ job.label.serial_number }}</dd>
+    <dt>Printer</dt>
+    <dd>{{ job.printer.name }}</dd>
+    <dt>Copies</dt>
+    <dd>{{ job.copies }}</dd>
+    <dt>Requested By</dt>
+    <dd>{{ job.requested_by|default:"—" }}</dd>
+    <dt>Requested At</dt>
+    <dd>{{ job.requested_at }}</dd>
+    <dt>Submitted At</dt>
+    <dd>{{ job.submitted_at|default:"—" }}</dd>
+    <dt>Finished At</dt>
+    <dd>{{ job.finished_at|default:"—" }}</dd>
+    <dt>Worker</dt>
+    <dd>{{ job.claimed_by.name|default:"—" }}</dd>
+    <dt>Claimed At</dt>
+    <dd>{{ job.claimed_at|default:"—" }}</dd>
+    <dt>Claim Expires</dt>
+    <dd>{{ job.claim_expires_at|default:"—" }}</dd>
+    <dt>Windows Spooler Job ID</dt>
+    <dd>{{ job.spooler_job_id|default:"—" }}</dd>
+    <dt>Latest Error</dt>
+    <dd>{{ job.error_message|default:"—" }}</dd>
+    <dt>Reprint Of</dt>
+    <dd>
+        {% if job.reprint_of %}
+            <a href="{% url 'printing:print_job_detail' job.reprint_of.pk %}">#{{ job.reprint_of.pk }}</a>
+        {% else %}
+            —
+        {% endif %}
+    </dd>
+</dl>
+
+<div class="action-row">
+    {% if job.status == "queued" %}
+        <form method="post" action="{% url 'printing:print_job_cancel' job.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="secondary-action">Cancel Queued Job</button>
+        </form>
+    {% elif job.status == "sending" %}
+        <form method="post" action="{% url 'printing:print_job_cancel' job.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="secondary-action">Request Cancellation Review</button>
+        </form>
+    {% endif %}
+    <form method="post" action="{% url 'printing:print_job_reprint' job.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="primary-action">Queue Reprint</button>
+    </form>
+</div>
+
+<h2>Event History</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Time</th>
+            <th>Event</th>
+            <th>Message</th>
+            <th>Details</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for event in events %}
+            <tr>
+                <td>{{ event.occurred_at }}</td>
+                <td>{{ event.get_event_type_display }}</td>
+                <td>{{ event.message|default:"—" }}</td>
+                <td><code>{{ event.details }}</code></td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="4">No events recorded.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

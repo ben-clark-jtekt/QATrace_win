@@ -9,6 +9,6 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("health/", views.health, name="health"),
     path("ready/", views.ready, name="ready"),
-    path("labels/", include("printing.urls")),
+    path("", include("printing.urls")),
     path("admin/", admin.site.urls),
 ]
