@@ -10,10 +10,14 @@ The current implementation provides the initial labeling and printing domain:
 - `Printer` — configured network printing destination and activation state
 - `PrintJob` — print or reprint request with lifecycle state and copy count
 - `PrintEvent` — append-oriented history for print-job lifecycle events
+- `PrintWorker` — registered Windows print-worker identity and hashed token
+- Guided label data entry at `/labels/new/`, including fixed metadata capture
+  and confirmation before creating a duplicate serial number
 
-Django Admin registration, PostgreSQL constraints, migrations, and model tests
-are implemented for these entities. Complete label preview, ZPL rendering,
-physical printer submission, and operator workflows are not implemented yet.
+Django Admin registration, PostgreSQL constraints, migrations, and tests are
+implemented for these entities. Complete label preview, PDF rendering,
+physical printer submission, and broader operator workflows are not
+implemented yet.
 
 Root-level `print_test*.py` files are earlier local prototypes. They are not
 installed Django apps or part of the implemented printing domain.

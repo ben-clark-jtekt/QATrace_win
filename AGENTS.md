@@ -15,7 +15,9 @@ Current implemented functionality includes:
 - Fixed application-defined label metadata snapshots with versioning
 - Network printer configuration and activation state
 - Print-job and reprint-job records
+- Print-worker identity, hashed credentials, and job-claim state
 - Append-oriented print-job lifecycle event history
+- Guided label data entry with fixed metadata and duplicate confirmation
 - Django Admin inspection and management for the printing domain
 - Django Admin, shared templates, and static assets
 - Health (`/health/`) and readiness (`/ready/`) checks
@@ -26,7 +28,7 @@ Planned QATrace capabilities include fuller label-generation workflows and
 additional quality laboratory traceability features. Do not imply that planned
 capabilities are implemented. In particular, the current implementation does
 not yet provide complete label preview, ZPL generation, physical printing, or
-operator workflows.
+broader operator workflows.
 
 The repository is no longer a domain-free starter. It is a QATrace application
 built on the original starter's infrastructure and development conventions.
@@ -119,16 +121,18 @@ The `printing` Django app owns the initial QATrace domain model:
 | `Printer`   | Configured network printing destination with host, port, and activation state. |
 | `PrintJob`  | Request to print or reprint a label, including printer selection, copy count, current lifecycle state, timestamps, latest error, and optional reference to an earlier job. |
 | `PrintEvent`| Append-oriented lifecycle history for a print job, preserving event type, time, message, and structured context. |
+| `PrintWorker`| Registered Windows print-worker identity, hashed token, activation state, and last-seen timestamp used for atomic job claims. |
 
 A label may have many print jobs. Reprinting creates another `PrintJob` linked
 to the same `Label`; it must not create another label merely to represent a
 reprint. `PrintJob.status` is the current state, while `PrintEvent` records the
 timeline used to understand how the job reached that state.
 
-The `printing` app currently provides persistence, validation, constraints, and
-Django Admin registration. Do not claim that it provides complete label
-generation, print preview, ZPL rendering, printer communication, or end-to-end
-operator workflows until those features are implemented and validated.
+The `printing` app currently provides persistence, validation, constraints,
+Django Admin registration, and guided label data entry at `/labels/new/`. Do
+not claim that it provides complete label generation, print preview, ZPL
+rendering, printer communication, or end-to-end print workflows until those
+features are implemented and validated.
 
 `app/config/` remains project infrastructure: settings, root URLs, landing
 page, probes, WSGI/ASGI, and shared configuration. Domain models and business
@@ -143,9 +147,13 @@ app/
 │   └── settings/              # base / development / production / test
 ├── printing/                  # QATrace printing domain app
 │   ├── admin.py               # Admin registration for domain models
+│   ├── forms.py               # Guided label data-entry validation
 │   ├── migrations/            # Explicit schema migrations
 │   ├── models.py              # Label, Printer, PrintJob, PrintEvent
-│   └── tests/                 # Domain model and constraint tests
+│   ├── templates/             # Label entry and result templates
+│   ├── urls.py                # Label workflow routes
+│   ├── views.py               # Label creation and duplicate confirmation
+│   └── tests/                 # Domain model, form, and workflow tests
 ├── gunicorn.conf.py           # production server configuration
 ├── templates/                 # project-level Django templates
 ├── static/                    # project-level static assets
@@ -253,6 +261,8 @@ Only the following project documents currently exist:
 - `docs/development.md` — development workflow, environment variables,
   testing, and migrations
 - `docs/deployment.md` — production runtime and deployment considerations
+- `docs/windows-print-worker.md` — Windows PDF print-worker architecture,
+  claiming protocol, authentication, and recovery rules
 - `schemas/qat_trace_drawdb.json` — approved initial labeling and printing
   schema artifact
 

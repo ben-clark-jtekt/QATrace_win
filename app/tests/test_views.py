@@ -12,7 +12,12 @@ def test_homepage_returns_200(client: Client) -> None:
 
 def test_homepage_renders_application_title(client: Client) -> None:
     response = client.get("/")
-    assert b"Django Business App Starter" in response.content
+    assert b"QATrace" in response.content
+
+
+def test_homepage_links_to_label_entry(client: Client) -> None:
+    response = client.get("/")
+    assert b'href="/labels/new/"' in response.content
 
 
 def test_homepage_links_to_admin(client: Client) -> None:

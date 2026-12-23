@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}New Print Job · QATrace{% endblock %}
+
+{% block content %}
+<h1>New Print Job</h1>
+<p>Search for an existing label, select an active Windows printer, and review the request before queueing.</p>
+
+<form method="get" class="entry-form">
+    <div class="form-field">
+        <label for="{{ search_form.serial_number.id_for_label }}">{{ search_form.serial_number.label }}</label>
+        {{ search_form.serial_number }}
+    </div>
+    <button type="submit" class="secondary-action">Search Labels</button>
+</form>
+
+<hr>
+
+<p>{{ label_count }} label{{ label_count|pluralize }} available for selection.</p>
+
+<form method="post" class="entry-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.submission_token }}
+
+    <div class="form-field">
+        <label for="{{ form.label.id_for_label }}">{{ form.label.label }}</label>
+        {{ form.label }}
+        {{ form.label.errors }}
+    </div>
+
+    <div class="form-grid">
+        <div class="form-field">
+            <label for="{{ form.printer.id_for_label }}">{{ form.printer.label }}</label>
+            {{ form.printer }}
+            {{ form.printer.errors }}
+            <p class="field-help">The selected name must match a Windows printer visible to a worker.</p>
+        </div>
+        <div class="form-field">
+            <label for="{{ form.copies.id_for_label }}">{{ form.copies.label }}</label>
+            {{ form.copies }}
+            {{ form.copies.errors }}
+            <p class="field-help">{{ form.copies.help_text }}</p>
+        </div>
+    </div>
+
+    <button type="submit" class="primary-action">Review Print Request</button>
+</form>
+{% endblock %}

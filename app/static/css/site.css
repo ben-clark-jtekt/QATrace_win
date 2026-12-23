@@ -57,3 +57,164 @@ p {
     color: #4b4f56;
     line-height: 1.5;
 }
+
+a {
+    color: #2456a6;
+}
+
+.entry-form,
+.summary-list,
+.warning-panel,
+.success-panel {
+    max-width: 40rem;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 1rem;
+}
+
+.form-field {
+    margin-bottom: 1.25rem;
+}
+
+.form-field label,
+.field-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+}
+
+.form-field input,
+.form-field select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.65rem;
+    border: 1px solid #aeb4bd;
+    border-radius: 4px;
+    font: inherit;
+    background: #fff;
+}
+
+.serial-field input {
+    font-size: 1.1rem;
+}
+
+.readonly-value {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.65rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #eef1f4;
+}
+
+.field-help {
+    margin: 0.35rem 0 0;
+    font-size: 0.9rem;
+}
+
+.errorlist {
+    margin: 0.35rem 0 0;
+    padding-left: 1.25rem;
+    color: #9f1d20;
+}
+
+.primary-action,
+.secondary-action {
+    display: inline-block;
+    padding: 0.65rem 1rem;
+    border: 1px solid #2456a6;
+    border-radius: 4px;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.primary-action {
+    color: #fff;
+    background: #2456a6;
+}
+
+.secondary-action {
+    color: #2456a6;
+    background: #fff;
+}
+
+.action-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.warning-panel,
+.success-panel,
+.message {
+    margin: 1rem 0;
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+}
+
+.warning-panel {
+    border: 1px solid #c98f00;
+    background: #fff7dd;
+}
+
+.success-panel,
+.message.info {
+    border: 1px solid #267338;
+    background: #eaf6ec;
+}
+
+.message.error {
+    border: 1px solid #9f1d20;
+    background: #fdecec;
+}
+
+.message-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.summary-list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.55rem 1.25rem;
+}
+
+.summary-list dt {
+    font-weight: 600;
+}
+
+.summary-list dd {
+    margin: 0;
+}
+
+.data-table {
+    width: 100%;
+    margin-top: 1.25rem;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    background: #fff;
+}
+
+.data-table th,
+.data-table td {
+    padding: 0.55rem;
+    border: 1px solid #d8dce1;
+    text-align: left;
+    vertical-align: top;
+}
+
+.data-table th {
+    background: #eef1f4;
+}
+
+hr {
+    margin: 1.5rem 0;
+    border: 0;
+    border-top: 1px solid #d8dce1;
+}

@@ -1,6 +1,7 @@
 """Database models for QATrace label printing."""
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Now
@@ -62,6 +63,26 @@ class Printer(models.Model):
         return self.name
 
 
+class PrintWorker(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    token_hash = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True, db_default=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_default=Now())
+
+    class Meta:
+        db_table = "print_workers"
+
+    def set_token(self, token: str) -> None:
+        self.token_hash = make_password(token)
+
+    def check_token(self, token: str) -> bool:
+        return check_password(token, self.token_hash)
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class PrintJob(models.Model):
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -106,11 +127,27 @@ class PrintJob(models.Model):
         null=True,
         blank=True,
     )
+    submission_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
+    spooler_job_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(4_294_967_295)],
+    )
+    claimed_by = models.ForeignKey(
+        PrintWorker,
+        on_delete=models.PROTECT,
+        related_name="claimed_print_jobs",
+        null=True,
+        blank=True,
+    )
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    claim_expires_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "print_jobs"
         indexes = (
             models.Index(fields=["status", "requested_at"], name="ix_print_jobs_status_requested"),
+            models.Index(fields=["claim_expires_at"], name="ix_print_jobs_claim_expires"),
         )
         constraints = (
             models.CheckConstraint(
@@ -130,6 +167,31 @@ class PrintJob(models.Model):
                 ),
                 name="ck_print_jobs_status_valid",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(spooler_job_id__isnull=True)
+                    | (
+                        models.Q(spooler_job_id__gte=1)
+                        & models.Q(spooler_job_id__lte=4_294_967_295)
+                    )
+                ),
+                name="ck_print_jobs_spooler_job_id_range",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (
+                        models.Q(claimed_by__isnull=True)
+                        & models.Q(claimed_at__isnull=True)
+                        & models.Q(claim_expires_at__isnull=True)
+                    )
+                    | (
+                        models.Q(claimed_by__isnull=False)
+                        & models.Q(claimed_at__isnull=False)
+                        & models.Q(claim_expires_at__isnull=False)
+                    )
+                ),
+                name="ck_print_jobs_claim_fields_consistent",
+            ),
         )
 
     def __str__(self) -> str:
@@ -143,6 +205,12 @@ class PrintEvent(models.Model):
         DATA_SENT = "data_sent", "Data sent"
         CONNECTION_FAILED = "connection_failed", "Connection failed"
         JOB_CANCELLED = "job_cancelled", "Job cancelled"
+        JOB_CLAIMED = "job_claimed", "Job claimed"
+        DOCUMENT_RENDERED = "document_rendered", "Document rendered"
+        SUBMISSION_SUCCEEDED = "submission_succeeded", "Submission succeeded"
+        SUBMISSION_FAILED = "submission_failed", "Submission failed"
+        OUTCOME_UNKNOWN = "outcome_unknown", "Outcome unknown"
+        SPOOLER_STATUS = "spooler_status", "Spooler status"
 
     print_job = models.ForeignKey(
         PrintJob,
@@ -153,6 +221,7 @@ class PrintEvent(models.Model):
     occurred_at = models.DateTimeField(auto_now_add=True, db_default=Now())
     message = models.TextField(null=True, blank=True)
     details = models.JSONField(default=dict, db_default={}, blank=True)
+    worker_event_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
 
     class Meta:
         db_table = "print_events"

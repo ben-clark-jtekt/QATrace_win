@@ -4,15 +4,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Django Business App Starter{% endblock %}</title>
+    <title>{% block title %}QATrace{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/site.css' %}">
     {% block extra_head %}{% endblock %}
 </head>
 <body>
     <header class="site-header">
-        <a class="site-title" href="{% url 'home' %}">Django Business App Starter</a>
+        <a class="site-title" href="{% url 'home' %}">QATrace</a>
         <nav class="site-nav" aria-label="Main">
             <ul>
+                <li><a href="{% url 'printing:label_entry' %}">New Label</a></li>
+                <li><a href="{% url 'printing:print_job_list' %}">Print Jobs</a></li>
                 <li><a href="{% url 'admin:index' %}">Admin</a></li>
             </ul>
         </nav>
