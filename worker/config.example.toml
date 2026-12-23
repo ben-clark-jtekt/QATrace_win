@@ -1,0 +1,15 @@
+# Copy to worker.toml on the Windows print workstation and replace placeholders.
+# The worker token is read from QATRACE_WORKER_TOKEN by default; never put the
+# token in this file.
+
+api_base_url = "https://qatrace.example.internal"
+worker_name = "print-station-01"
+worker_token_env = "QATRACE_WORKER_TOKEN"
+sumatra_path = "C:\\Path\\To\\SumatraPDF.exe"
+work_dir = "C:\\QATrace\\worker-work"
+
+poll_interval_seconds = 5.0
+request_timeout_seconds = 10.0
+job_discovery_timeout_seconds = 10.0
+job_poll_interval_seconds = 1.0
+submission_timeout_seconds = 90.0
